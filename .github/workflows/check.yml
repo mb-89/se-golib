@@ -1,0 +1,37 @@
+# se:template se/software-go-library 1.0.0
+# se-golib's CI, the one check main's ruleset requires by its name `check`: on every pull request,
+# every push to main and nightly. It fails where `gofmt -l` lists a file, vets the library, runs its
+# tests and its README's one command, as a person would on a fresh machine.
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 3 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: The library is formatted
+        run: |
+          unformatted=$(gofmt -l $(git ls-files '*.go'))
+          if [ -n "$unformatted" ]; then
+            echo "::error::gofmt -l lists files not formatted: $(echo $unformatted); run gofmt -w on them"
+            exit 1
+          fi
+      - name: The library vets
+        run: go vet ./...
+      - name: The library's tests pass
+        run: go test ./...
+      - name: The README's one command runs
+        run: ./RUNME.sh ./...
